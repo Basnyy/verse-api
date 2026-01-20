@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from typing import Any
+
 import httpx
 
-from app.config import UPSTREAM_BASE_URL
+from app.core.settings import settings
 
 
 class BibleApiClient:
@@ -12,7 +13,7 @@ class BibleApiClient:
 
     async def start(self) -> None:
         if self._client is None:
-            self._client = httpx.AsyncClient(base_url=UPSTREAM_BASE_URL, timeout=10.0)
+            self._client = httpx.AsyncClient(base_url=settings.upstream_base_url, timeout=10.0)
 
     async def close(self) -> None:
         if self._client is not None:

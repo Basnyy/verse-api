@@ -1,47 +1,56 @@
 from __future__ import annotations
 
 import json
-from fastapi import APIRouter, HTTPException, Query
+from functools import lru_cache
 
-from app.config import ALLOWED_VERSIONS, DEFAULT_VERSION, TOPICS_FILE
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+from app.core.settings import settings
+from app.deps import get_bible_client
 from app.schemas import TopicVersesResponse, Verse
 from app.services.bible_api import BibleApiClient
+
+ALLOWED_VERSIONS = {"rv1960", "nvi"}
 
 router = APIRouter(prefix="/topics", tags=["topics"])
 
 
+@lru_cache(maxsize=1)
 def _load_topics() -> dict[str, list[str]]:
-    raw = TOPICS_FILE.read_text(encoding="utf-8")
+    raw = settings.topics_path.read_text(encoding="utf-8")
     data = json.loads(raw)
     return data if isinstance(data, dict) else {}
 
 
 @router.get("", response_model=list[str])
 def list_topics():
-    topics = _load_topics()
-    return sorted(topics.keys())
+    return sorted(_load_topics().keys())
 
 
 @router.get("/{topic}/verses", response_model=TopicVersesResponse)
 async def verses_by_topic(
     topic: str,
-    version: str = Query(default=DEFAULT_VERSION, pattern="^(rv1960|nvi)$"),
+    version: str = Query(default=settings.default_version, pattern="^(rv1960|nvi)$"),
     take: int = Query(default=10, ge=1, le=50),
     page: int = Query(default=1, ge=1),
+    client: BibleApiClient = Depends(get_bible_client),
 ):
     version = version.lower()
     if version not in ALLOWED_VERSIONS:
-        raise HTTPException(status_code=400, detail="Unsupported version")
+        raise HTTPException(
+            status_code=400, detail={"code": "bad_version", "message": "Unsupported version"}
+        )
 
     topics = _load_topics()
     if topic not in topics:
-        raise HTTPException(status_code=404, detail="Topic not found")
+        raise HTTPException(
+            status_code=404, detail={"code": "topic_not_found", "message": "Topic not found"}
+        )
 
     queries = topics[topic]
-    client: BibleApiClient = router.bible_client  # type: ignore[attr-defined]
 
     seen = set()
-    out: list[Verse] = []
+    verses: list[Verse] = []
 
     for q in queries:
         payload = await client.search(version=version, q=q, take=take, page=page)
@@ -57,20 +66,15 @@ async def verses_by_topic(
             if key in seen:
                 continue
             seen.add(key)
-            out.append(
-                Verse(
-                    reference=ref,
-                    text=text,
-                    book=book,
-                    chapter=chapter,
-                    verse=verse_num,
-                )
+
+            verses.append(
+                Verse(reference=ref, text=text, book=book, chapter=chapter, verse=verse_num)
             )
 
     return TopicVersesResponse(
         topic=topic,
         version=version,
         queries=queries,
-        count=len(out),
-        verses=out,
+        count=len(verses),
+        verses=verses,
     )
