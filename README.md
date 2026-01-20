@@ -7,7 +7,11 @@ It uses the upstream Bible API:
 
 ## Features
 - Search verses by topic (only these):
-  - `soul`, `election`, `baptism`, `holy supper`, `clothing`
+  - `soul`
+  - `election`
+  - `baptism`
+  - `holy supper`
+  - `clothing`
 - Default Bible version: **RV1960**
 - Optional Bible version: **NVI**
 - Favorites CRUD (create/list/delete)
