@@ -11,3 +11,4 @@ API REST para buscar versículos por topic (soul, election, baptism, holy supper
 ```bash
 make up
 
+# verse-api
